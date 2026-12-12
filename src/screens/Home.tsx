@@ -33,27 +33,26 @@ export default function Home({ ctx }: { ctx: Ctx }) {
           <p className="eyebrow">{fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1 className="title">Today</h1>
         </div>
-        <a href="#/settings" aria-label="Settings and account" className="mono" style={{ borderRadius: 20, width: 40, height: 40, background: 'var(--accent-tint)', color: 'var(--accent)' }}>
+        <label className="search">
+          <Icon.search />
+          <span className="sr-only">Search applications</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" />
+        </label>
+        <a href="#/settings" aria-label="Settings and account" className="mono avatar">
           {monogram(user.displayName ?? user.email ?? '?').slice(0, 1)}
         </a>
       </header>
 
-      <label className="search">
-        <Icon.search />
-        <span className="sr-only">Search applications</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" />
-      </label>
-
       {jobs.length === 0 ? (
         <div className="empty">
-          <b style={{ color: 'var(--ink)' }}>No applications yet</b>
+          <b>No applications yet</b>
           Paste a job link and JobTracker fills in the details.
           <a className="btn primary" href="#/add">Add your first job</a>
         </div>
       ) : (
-        <>
+        <div className="home-grid">
           {!needle && filter === 'All' && (
-            <section className="section">
+            <section className="section today">
               <div className="section-head"><h2 className="h2">Needs you today</h2><span className="small muted">{today.length} items</span></div>
               {today.length === 0
                 ? <div className="empty">All caught up. Nothing to chase today.</div>
@@ -61,7 +60,7 @@ export default function Home({ ctx }: { ctx: Ctx }) {
             </section>
           )}
 
-          <section className="section">
+          <section className="section" style={{ gridColumn: needle || filter !== 'All' ? '1 / -1' : undefined }}>
             <div className="section-head"><h2 className="h2">Applications</h2><span className="small muted">{active} active</span></div>
             <div className="chips" role="group" aria-label="Filter by stage">
               {filters.map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}
@@ -80,7 +79,7 @@ export default function Home({ ctx }: { ctx: Ctx }) {
             ))}
             {groups.length === 0 && <div className="empty">No applications match{needle ? ` “${q}”` : ' this filter'}.</div>}
           </section>
-        </>
+        </div>
       )}
     </>
   );
@@ -113,14 +112,14 @@ function TodayCard({ item, ctx }: { item: TodayItem; ctx: Ctx }) {
 
   const view =
     kind === 'interview' ? {
-      tag: `Interview · ${fmtDate(at)}, ${fmtTime(at)}`, color: 'var(--accent)', tint: 'var(--accent-tint)', icon: <Icon.calendar />,
+      tag: `Interview · ${fmtDate(at)}, ${fmtTime(at)}`, color: 'var(--accent-ink)', tint: 'tint-accent', icon: <Icon.calendar />,
       detail: [iv?.type, iv?.notes].filter(Boolean).join(' · ') || job.role,
     } : kind === 'ghost' ? {
-      tag: `No reply in ${days} days`, color: 'var(--muted)', tint: 'var(--well)', icon: <Icon.nudge />,
+      tag: `No reply in ${days} days`, color: 'var(--muted)', tint: '', icon: <Icon.nudge />,
       detail: 'Mark this application as ghosted?',
     } : {
       tag: job.stage === 'Interview' ? 'Check in after your interview' : `Follow up · last update ${days} days ago`,
-      color: 'var(--warn)', tint: 'var(--warn-tint)', icon: <Icon.nudge />,
+      color: 'var(--warn)', tint: 'tint-warn', icon: <Icon.nudge />,
       detail: `${job.role}. ${contact}`,
     };
   // Due date already passed by more than a day: say so, it's easy to miss.
@@ -129,7 +128,7 @@ function TodayCard({ item, ctx }: { item: TodayItem; ctx: Ctx }) {
   return (
     <div className="card pad section">
       <a href={`#/job/${job.id}`} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-        <span className="mono" style={{ background: view.tint, color: view.color }}>{view.icon}</span>
+        <span className={`mono ${view.tint}`}>{view.icon}</span>
         <span className="row-main">
           <span style={{ fontSize: 12, fontWeight: 600, color: view.color }}>{view.tag}{late ? ' · overdue' : ''}</span>
           <span className="row-title">{job.company}</span>

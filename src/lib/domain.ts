@@ -8,6 +8,9 @@ export const CLOSED: readonly Stage[] = ['Rejected', 'Ghosted'];
 const CHASE: readonly Stage[] = ['Applied', 'Screening', 'Interview'];
 const REPLY: readonly Stage[] = ['Screening', 'Interview', 'Offer', 'Rejected'];
 
+export type SalaryPeriod = 'hour' | 'month' | 'year';
+export const SALARY_PERIODS: readonly SalaryPeriod[] = ['hour', 'month', 'year'];
+
 export interface Contact { name: string; title: string; email: string; linkedin: string }
 export interface Interview { at: string; type: string; notes: string }
 export interface Activity { at: string; text: string; stage?: Stage }
@@ -18,7 +21,8 @@ export interface Job {
   role: string;
   url: string;
   location: string;
-  salary: string;
+  salary: string; // amount or range as typed, e.g. "€55k – €65k"
+  salaryPeriod: SalaryPeriod;
   cv: string;
   notes: string;
   stage: Stage;
@@ -34,6 +38,10 @@ export interface Job {
 
 export interface Settings { appliedDays: number; interviewDays: number; ghostDays: number; push: boolean }
 export const DEFAULT_SETTINGS: Settings = { appliedDays: 7, interviewDays: 3, ghostDays: 21, push: true };
+
+/** "€55k – €65k / year". Text that already names a unit (older entries) is shown as is. */
+export const salaryText = (j: Pick<Job, 'salary' | 'salaryPeriod'>) =>
+  !j.salary ? '' : j.salary.includes('/') ? j.salary : `${j.salary} / ${j.salaryPeriod}`;
 
 export const DAY = 864e5;
 const ms = (iso: string) => Date.parse(iso);
@@ -80,7 +88,7 @@ export const dayKey = (t: number, timeZone: string) => new Intl.DateTimeFormat('
 export function blankJob(now: number): Omit<Job, 'id'> {
   const iso = new Date(now).toISOString();
   return {
-    company: '', role: '', url: '', location: '', salary: '', cv: '', notes: '',
+    company: '', role: '', url: '', location: '', salary: '', salaryPeriod: 'year', cv: '', notes: '',
     stage: 'Applied', appliedAt: iso,
     contact: { name: '', title: '', email: '', linkedin: '' },
     interviews: [], activity: [], stageDates: {},

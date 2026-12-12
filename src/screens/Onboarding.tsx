@@ -26,9 +26,7 @@ export default function Onboarding({ uid, done }: { uid?: string; done?: () => v
           </div>
           <ul className="section" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {['A Today list of who to follow up with', 'Every stage from Applied to Offer', 'Paste a job link, details fill in'].map((t) => (
-              <li key={t} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 15 }}>
-                <span style={{ width: 22, height: 22, borderRadius: 11, background: 'var(--accent-tint)', color: 'var(--accent)', display: 'grid', placeItems: 'center' }}><Icon.check /></span>{t}
-              </li>
+              <li key={t} className="perk"><span><Icon.check /></span>{t}</li>
             ))}
           </ul>
         </div>
@@ -48,7 +46,7 @@ export default function Onboarding({ uid, done }: { uid?: string; done?: () => v
             <p>On iPhone, reminders only work once the app is on your Home Screen. It takes 10 seconds.</p>
           </div>
           <ol className="steps card list">
-            <li><span>1</span><span style={{ flex: 1 }}>Tap <b>Share</b> in Safari’s toolbar</span><span style={{ color: 'var(--accent)' }}><Icon.share /></span></li>
+            <li><span>1</span><span style={{ flex: 1 }}>Tap <b>Share</b> in Safari’s toolbar</span><span style={{ color: 'var(--accent-ink)' }}><Icon.share /></span></li>
             <li><span>2</span><span>Choose <b>Add to Home Screen</b></span></li>
             <li><span>3</span><span>Open JobTracker from your Home Screen</span></li>
           </ol>

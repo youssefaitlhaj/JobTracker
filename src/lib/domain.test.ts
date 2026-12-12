@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankJob, computeStats, DAY, dayKey, DEFAULT_SETTINGS, digestText, endOfDay, moveStage, nextFollowUp, startOfDay, todayItems, type Job } from './domain.ts';
+import { blankJob, computeStats, DAY, dayKey, salaryText, DEFAULT_SETTINGS, digestText, endOfDay, moveStage, nextFollowUp, startOfDay, todayItems, type Job } from './domain.ts';
 
 const NOW = Date.parse('2026-12-12T10:00:00Z');
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
@@ -82,4 +82,11 @@ test('due-today uses the Paris day, not the UTC day', () => {
   const lateTonight = dueAt('2026-12-12T22:30:00Z'); // 23:30 Paris, today
   const afterMidnight = dueAt('2026-12-12T23:30:00Z'); // 00:30 Paris tomorrow (still the 12th in UTC)
   assert.deepEqual(todayItems([lateTonight, afterMidnight], s, run, TZ).map((i) => i.job.company), ['2026-12-12T22:30:00Z']);
+});
+
+test('salary text adds the period unless the text already has a unit', () => {
+  assert.equal(salaryText({ salary: '€55k – €65k', salaryPeriod: 'year' }), '€55k – €65k / year');
+  assert.equal(salaryText({ salary: '€25', salaryPeriod: 'hour' }), '€25 / hour');
+  assert.equal(salaryText({ salary: 'EUR 55,000 / year', salaryPeriod: 'year' }), 'EUR 55,000 / year');
+  assert.equal(salaryText({ salary: '', salaryPeriod: 'month' }), '');
 });

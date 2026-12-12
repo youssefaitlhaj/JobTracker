@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { Stage } from './lib/domain';
 
+/** CSS variables, so stage colors switch with the theme. */
 export const STAGE_COLOR: Record<Stage, string> = {
-  Saved: '#5F6166', Applied: '#2B59C3', Screening: '#0E7C86', Interview: '#B45309',
-  Offer: '#15803D', Rejected: '#B42318', Ghosted: '#71717A',
+  Saved: 'var(--st-saved)', Applied: 'var(--st-applied)', Screening: 'var(--st-screening)', Interview: 'var(--st-interview)',
+  Offer: 'var(--st-offer)', Rejected: 'var(--st-rejected)', Ghosted: 'var(--st-ghosted)',
 };
 
 /** Hash routes: #/, #/job/<id>, #/add, #/edit/<id>, #/stats, #/settings, #/board */
@@ -59,3 +60,48 @@ export const Icon = {
   share: () => svg(<><path d="M12 3v12M8 7l4-4 4 4" /><path d="M6 11H5v10h14V11h-1" /></>, 24),
   check: () => svg(<path d="m5 12 5 5 9-10" />, 16),
 };
+
+/** Text input with a themed suggestion list (the native <datalist> popup can't be styled). */
+export function Combo({ value, onChange, options, placeholder, className }: {
+  value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; className?: string;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = value.trim().toLowerCase();
+  const matches = options.filter((o) => o.toLowerCase().includes(q) && o !== value).slice(0, 8);
+  const shown = open && matches.length > 0;
+  const pick = (o: string) => { onChange(o); setOpen(false); setActive(-1); };
+
+  return (
+    <div className="combo">
+      <input className={className} value={value} placeholder={placeholder} autoComplete="off"
+        role="combobox" aria-expanded={shown} aria-controls={id} aria-autocomplete="list"
+        aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
+        onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setOpen(true);
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            setActive((a) => (matches.length ? (a + step + matches.length) % matches.length : -1));
+          } else if (e.key === 'Enter' && shown && active >= 0) {
+            e.preventDefault();
+            pick(matches[active]);
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+          }
+        }} />
+      {shown && (
+        <ul className="combo-list" role="listbox" id={id}>
+          {matches.map((o, i) => (
+            // mousedown, not click: keeps focus in the input so blur doesn't close the list first
+            <li key={o} id={`${id}-${i}`} role="option" aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); pick(o); }}>{o}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -7,7 +7,8 @@ Phone-first (installable on iPhone), syncs through Firebase, hosted on Vercel.
 - **Pipeline**: Saved → Applied → Screening → Interview → Offer, plus Rejected / Ghosted
 - **Nudges**: 7 days after applying, 3 days after an interview, ghosted suggested after 21 days (editable)
 - **Daily push** at 08:00 Paris time when something needs you
-- Paste a job link to autofill, stats, CSV/JSON export, desktop Kanban board
+- Paste a job link to autofill, salary per hour / month / year, stats, CSV/JSON export, desktop Kanban board
+- Light and dark themes (automatic by default, switch in Settings)
 
 ## Stack
 
@@ -26,6 +27,7 @@ Phone-first (installable on iPhone), syncs through Firebase, hosted on Vercel.
 ```bash
 npm install
 npm run dev        # http://localhost:5173 (Google sign-in uses a popup here)
+                   # http://localhost:5173/?demo shows the app with sample data, no sign-in (dev only)
 npm test           # rules + job-page parser
 npm run build
 ```

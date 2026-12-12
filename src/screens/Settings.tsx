@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Ctx } from '../App';
 import { saveSettings } from '../data';
 import { enablePush, logOut } from '../firebase';
-import type { Job, Settings } from '../lib/domain';
+import { salaryText, type Job, type Settings } from '../lib/domain';
+import { useTheme, type ThemePref } from '../theme';
 
 const RULES: [keyof Settings, string, string, number, number][] = [
   ['appliedDays', 'After applying', 'Nudge if no reply', 1, 30],
@@ -16,6 +17,7 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
   const [busy, setBusy] = useState(false);
   const update = (patch: Partial<Settings>) => saveSettings(uid, { ...settings, ...patch });
   const pushOn = settings.push && ctx.pushOn;
+  const [theme, setTheme] = useTheme();
 
   async function togglePush() {
     setPushError('');
@@ -37,6 +39,16 @@ export default function SettingsScreen({ ctx }: { ctx: Ctx }) {
           <span className="row-title">{user.displayName ?? 'Your account'}</span>
           <span className="row-sub">{user.email} · signed in with Google</span>
         </span>
+      </section>
+
+      <section className="section">
+        <h2 className="label">Appearance</h2>
+        <div className="segmented" role="group" aria-label="Theme">
+          {(['system', 'light', 'dark'] as ThemePref[]).map((t) => (
+            <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t === 'system' ? 'Automatic' : t === 'light' ? 'Light' : 'Dark'}</button>
+          ))}
+        </div>
+        <p className="small muted">Automatic follows your phone or computer. Saved on this device.</p>
       </section>
 
       <section className="section">
@@ -92,7 +104,7 @@ function toCsv(jobs: Job[]): string {
   const cols: [string, (j: Job) => string][] = [
     ['Company', (j) => j.company], ['Role', (j) => j.role], ['Stage', (j) => j.stage],
     ['Applied', (j) => j.appliedAt?.slice(0, 10) ?? ''], ['Last update', (j) => j.lastActivityAt.slice(0, 10)],
-    ['Location', (j) => j.location], ['Salary', (j) => j.salary], ['CV', (j) => j.cv],
+    ['Location', (j) => j.location], ['Salary', (j) => salaryText(j)], ['CV', (j) => j.cv],
     ['Contact', (j) => j.contact.name], ['Contact email', (j) => j.contact.email], ['Link', (j) => j.url], ['Notes', (j) => j.notes],
   ];
   // Quote every cell; prefix formula-like values so spreadsheets don't execute them.
