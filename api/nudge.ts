@@ -2,14 +2,17 @@
 import { handleSchedule } from '@vercel/schedules';
 import { FieldValue } from 'firebase-admin/firestore';
 import { admin } from './_admin.js';
-import { DEFAULT_SETTINGS, digestText, endOfDay, todayItems, type Job, type Settings } from '../src/lib/domain.js';
+import { dayKey, DEFAULT_SETTINGS, digestText, endOfDay, todayItems, type Job, type Settings } from '../src/lib/domain.js';
+
+// The user's zone for "today". Keep in step with schedules.daily-nudge.timezone in vercel.json.
+const TIME_ZONE = 'Europe/Paris';
 
 const DEAD_TOKEN = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']);
 
 export const POST = handleSchedule(async (meta) => {
   const { db, messaging } = admin();
   const now = Date.now();
-  const day = new Date(now).toISOString().slice(0, 10);
+  const day = dayKey(now, TIME_ZONE);
   const users = await db.collection('users').get();
   let sent = 0;
 
@@ -21,7 +24,7 @@ export const POST = handleSchedule(async (meta) => {
     if (!settings.push || !tokens.length || d.lastDigest === day) continue;
 
     const jobs = (await user.ref.collection('jobs').get()).docs.map((x) => ({ id: x.id, ...x.data() }) as Job);
-    const items = todayItems(jobs, settings, now).filter((i) => i.kind !== 'interview' || i.at <= endOfDay(now));
+    const items = todayItems(jobs, settings, now, TIME_ZONE).filter((i) => i.kind !== 'interview' || i.at <= endOfDay(now, TIME_ZONE));
     if (!items.length) continue;
 
     const { title, body } = digestText(items);

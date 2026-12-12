@@ -38,17 +38,44 @@ export const DEFAULT_SETTINGS: Settings = { appliedDays: 7, interviewDays: 3, gh
 export const DAY = 864e5;
 const ms = (iso: string) => Date.parse(iso);
 
-export function endOfDay(now: number): number {
+// Day boundaries. Without timeZone they use the device's zone (the app on the phone);
+// the server passes the user's IANA zone, since it runs in UTC.
+
+/** Wall-clock fields of instant t in timeZone. */
+function wall(t: number, timeZone: string) {
+  const p: Record<string, number> = {};
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  });
+  for (const { type, value } of fmt.formatToParts(t)) if (type !== 'literal') p[type] = Number(value);
+  return p;
+}
+
+/** Instant at the given wall-clock time on t's calendar day in timeZone (handles DST shifts). */
+function atWallTime(t: number, timeZone: string, h: number, m: number, sec: number, msec: number): number {
+  const w = wall(t, timeZone);
+  const asUtc = Date.UTC(w.year, w.month - 1, w.day, h, m, sec, msec);
+  const offsetAt = (x: number) => { const v = wall(x, timeZone); return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - Math.floor(x / 1000) * 1000; };
+  const guess = asUtc - offsetAt(t);
+  return asUtc - offsetAt(guess); // re-read the offset at the target, in case DST changed during the day
+}
+
+export function endOfDay(now: number, timeZone?: string): number {
+  if (timeZone) return atWallTime(now, timeZone, 23, 59, 59, 999);
   const d = new Date(now);
   d.setHours(23, 59, 59, 999);
   return d.getTime();
 }
 
-export function startOfDay(now: number): number {
+export function startOfDay(now: number, timeZone?: string): number {
+  if (timeZone) return atWallTime(now, timeZone, 0, 0, 0, 0);
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 }
+
+/** Calendar date (YYYY-MM-DD) of instant t in timeZone. */
+export const dayKey = (t: number, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(t);
 
 export function blankJob(now: number): Omit<Job, 'id'> {
   const iso = new Date(now).toISOString();
@@ -76,14 +103,15 @@ export function nextFollowUp(job: Job, s: Settings, now: number): number | null 
 export interface TodayItem { job: Job; kind: 'interview' | 'followup' | 'ghost'; at: number }
 
 /** What the Today list shows: interviews in the next 7 days, due follow-ups, ghost suggestions. */
-export function todayItems(jobs: Job[], s: Settings, now: number): TodayItem[] {
+export function todayItems(jobs: Job[], s: Settings, now: number, timeZone?: string): TodayItem[] {
   const items: TodayItem[] = [];
-  const eod = endOfDay(now);
+  const eod = endOfDay(now, timeZone);
+  const sod = startOfDay(now, timeZone);
   for (const job of jobs) {
     if (CLOSED.includes(job.stage)) continue;
     for (const iv of job.interviews) {
       const at = ms(iv.at);
-      if (at >= startOfDay(now) && at <= now + 7 * DAY) items.push({ job, kind: 'interview', at });
+      if (at >= sod && at <= now + 7 * DAY) items.push({ job, kind: 'interview', at });
     }
     const silent = now - ms(job.lastActivityAt);
     if ((job.stage === 'Applied' || job.stage === 'Screening') && !job.followUpAt && silent >= s.ghostDays * DAY) {

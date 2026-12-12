@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankJob, computeStats, DAY, DEFAULT_SETTINGS, digestText, moveStage, nextFollowUp, todayItems, type Job } from './domain.ts';
+import { blankJob, computeStats, DAY, dayKey, DEFAULT_SETTINGS, digestText, endOfDay, moveStage, nextFollowUp, startOfDay, todayItems, type Job } from './domain.ts';
 
 const NOW = Date.parse('2026-12-12T10:00:00Z');
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
@@ -58,4 +58,28 @@ test('digest text for one and many items', () => {
   assert.equal(digestText(one).title, 'Time to follow up with Orbit Pay');
   const many = todayItems(['A', 'B', 'C', 'D', 'E'].map((c) => job({ company: c, lastActivityAt: iso(8) })), DEFAULT_SETTINGS, NOW);
   assert.deepEqual(digestText(many), { title: '5 things need you today', body: 'A, B, C and 2 more' });
+});
+
+test('day boundaries follow the given time zone, including DST days', () => {
+  const TZ = 'Europe/Paris';
+  // Winter (UTC+1): run at 08:00 Paris = 07:00Z.
+  const run = Date.parse('2026-12-12T07:00:00Z');
+  assert.equal(new Date(endOfDay(run, TZ)).toISOString(), '2026-12-12T22:59:59.999Z');
+  assert.equal(new Date(startOfDay(run, TZ)).toISOString(), '2026-12-11T23:00:00.000Z');
+  // DST starts 29 Mar 2026: the Paris day begins at UTC+1 and ends at UTC+2.
+  const dst = Date.parse('2026-03-29T07:00:00Z');
+  assert.equal(new Date(startOfDay(dst, TZ)).toISOString(), '2026-03-28T23:00:00.000Z');
+  assert.equal(new Date(endOfDay(dst, TZ)).toISOString(), '2026-03-29T21:59:59.999Z');
+  assert.equal(dayKey(run, TZ), '2026-12-12');
+  assert.equal(dayKey(Date.parse('2026-12-12T23:30:00Z'), TZ), '2026-12-13');
+});
+
+test('due-today uses the Paris day, not the UTC day', () => {
+  const TZ = 'Europe/Paris';
+  const run = Date.parse('2026-12-12T07:00:00Z');
+  const s = DEFAULT_SETTINGS;
+  const dueAt = (isoDue: string) => job({ company: isoDue, lastActivityAt: new Date(Date.parse(isoDue) - s.appliedDays * DAY).toISOString() });
+  const lateTonight = dueAt('2026-12-12T22:30:00Z'); // 23:30 Paris, today
+  const afterMidnight = dueAt('2026-12-12T23:30:00Z'); // 00:30 Paris tomorrow (still the 12th in UTC)
+  assert.deepEqual(todayItems([lateTonight, afterMidnight], s, run, TZ).map((i) => i.job.company), ['2026-12-12T22:30:00Z']);
 });
