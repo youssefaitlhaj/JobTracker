@@ -6,7 +6,7 @@ Phone-first (installable on iPhone), syncs through Firebase, hosted on Vercel.
 - **Today**: interviews coming up, follow-ups due, and "ghosted?" suggestions
 - **Pipeline**: Saved → Applied → Screening → Interview → Offer, plus Rejected / Ghosted
 - **Nudges**: 7 days after applying, 3 days after an interview, ghosted suggested after 21 days (editable)
-- **Daily push** at 08:00 UTC when something needs you
+- **Daily push** at 08:00 Paris time when something needs you
 - Paste a job link to autofill, stats, CSV/JSON export, desktop Kanban board
 
 ## Stack
@@ -46,7 +46,7 @@ The remaining steps need you in a console:
 4. **Sign-in on your domain.** Production sign-in goes through `/__/auth` on your own domain (see `vercel.json`) so it works in the iPhone Home Screen app:
    - Firebase console → Authentication → Settings → Authorized domains → add your Vercel domain, e.g. `jobtracker-xyz.vercel.app`.
    - Google Cloud console → APIs & Services → Credentials → the *Web client (auto created by Google Service)* → Authorized redirect URIs → add `https://<your-domain>/__/auth/handler`.
-5. **Reminder time.** `vercel.json` → `schedules.daily-nudge` runs at `0 8 * * *` in `UTC`. Change `timezone` to your own, e.g. `Europe/Paris`.
+5. **Reminder time.** `vercel.json` → `schedules.daily-nudge` runs at `0 8 * * *` in `Europe/Paris` (follows summer time). Change `schedule`/`timezone` there to move it.
 
 Rules changes: `npx firebase-tools deploy --only firestore`.
 

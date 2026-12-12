@@ -10,6 +10,6 @@
     "api/nudge.ts": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
   },
   "schedules": {
-    "daily-nudge": { "schedule": "0 8 * * *", "timezone": "UTC", "function": "api/nudge" }
+    "daily-nudge": { "schedule": "0 8 * * *", "timezone": "Europe/Paris", "function": "api/nudge" }
   }
 }
