@@ -1,0 +1,170 @@
+// Pure job-tracking rules shared by the app (src/) and the push cron (api/).
+// No imports, no runtime-only TS syntax: Node runs it directly in tests.
+
+export const STAGES = ['Saved', 'Applied', 'Screening', 'Interview', 'Offer', 'Rejected', 'Ghosted'] as const;
+export type Stage = (typeof STAGES)[number];
+
+export const CLOSED: readonly Stage[] = ['Rejected', 'Ghosted'];
+const CHASE: readonly Stage[] = ['Applied', 'Screening', 'Interview'];
+const REPLY: readonly Stage[] = ['Screening', 'Interview', 'Offer', 'Rejected'];
+
+export interface Contact { name: string; title: string; email: string; linkedin: string }
+export interface Interview { at: string; type: string; notes: string }
+export interface Activity { at: string; text: string; stage?: Stage }
+
+export interface Job {
+  id: string;
+  company: string;
+  role: string;
+  url: string;
+  location: string;
+  salary: string;
+  cv: string;
+  notes: string;
+  stage: Stage;
+  appliedAt: string | null;
+  contact: Contact;
+  interviews: Interview[];
+  activity: Activity[]; // newest first
+  stageDates: Partial<Record<Stage, string>>; // first time each stage was reached
+  lastActivityAt: string;
+  followUpAt: string | null; // snooze or custom date; overrides the automatic rule
+  createdAt: string;
+}
+
+export interface Settings { appliedDays: number; interviewDays: number; ghostDays: number; push: boolean }
+export const DEFAULT_SETTINGS: Settings = { appliedDays: 7, interviewDays: 3, ghostDays: 21, push: true };
+
+export const DAY = 864e5;
+const ms = (iso: string) => Date.parse(iso);
+
+export function endOfDay(now: number): number {
+  const d = new Date(now);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+export function startOfDay(now: number): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function blankJob(now: number): Omit<Job, 'id'> {
+  const iso = new Date(now).toISOString();
+  return {
+    company: '', role: '', url: '', location: '', salary: '', cv: '', notes: '',
+    stage: 'Applied', appliedAt: iso,
+    contact: { name: '', title: '', email: '', linkedin: '' },
+    interviews: [], activity: [], stageDates: {},
+    lastActivityAt: iso, followUpAt: null, createdAt: iso,
+  };
+}
+
+/** When the user should next chase this job, or null when nothing needs chasing. */
+export function nextFollowUp(job: Job, s: Settings, now: number): number | null {
+  if (!CHASE.includes(job.stage)) return null;
+  if (job.followUpAt) return ms(job.followUpAt);
+  if (job.stage === 'Interview') {
+    const times = job.interviews.map((i) => ms(i.at)).filter(Number.isFinite);
+    if (times.some((t) => t > now)) return null; // next interview is booked; nothing to chase
+    return Math.max(ms(job.lastActivityAt), ...times) + s.interviewDays * DAY;
+  }
+  return ms(job.lastActivityAt) + s.appliedDays * DAY;
+}
+
+export interface TodayItem { job: Job; kind: 'interview' | 'followup' | 'ghost'; at: number }
+
+/** What the Today list shows: interviews in the next 7 days, due follow-ups, ghost suggestions. */
+export function todayItems(jobs: Job[], s: Settings, now: number): TodayItem[] {
+  const items: TodayItem[] = [];
+  const eod = endOfDay(now);
+  for (const job of jobs) {
+    if (CLOSED.includes(job.stage)) continue;
+    for (const iv of job.interviews) {
+      const at = ms(iv.at);
+      if (at >= startOfDay(now) && at <= now + 7 * DAY) items.push({ job, kind: 'interview', at });
+    }
+    const silent = now - ms(job.lastActivityAt);
+    if ((job.stage === 'Applied' || job.stage === 'Screening') && !job.followUpAt && silent >= s.ghostDays * DAY) {
+      items.push({ job, kind: 'ghost', at: ms(job.lastActivityAt) });
+      continue;
+    }
+    const due = nextFollowUp(job, s, now);
+    if (due !== null && due <= eod) items.push({ job, kind: 'followup', at: due });
+  }
+  const rank = { interview: 0, followup: 1, ghost: 2 };
+  return items.sort((a, b) => rank[a.kind] - rank[b.kind] || a.at - b.at);
+}
+
+/** Text for the daily push notification. */
+export function digestText(items: TodayItem[]): { title: string; body: string } {
+  const one = items[0];
+  if (items.length === 1) {
+    const c = one.job.company;
+    if (one.kind === 'interview') return { title: `Interview today: ${c}`, body: `${one.job.role}. Good luck!` };
+    if (one.kind === 'ghost') return { title: `No reply from ${c} in a while`, body: 'Mark it as ghosted or keep waiting?' };
+    return { title: `Time to follow up with ${c}`, body: `${one.job.role}: no update since your last step.` };
+  }
+  const names = [...new Set(items.map((i) => i.job.company))];
+  const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  return { title: `${items.length} things need you today`, body: list };
+}
+
+/** The changes for moving a job to a stage, with its activity entry. */
+export function moveStage(job: Job, stage: Stage, now: number): Partial<Job> {
+  const iso = new Date(now).toISOString();
+  return {
+    stage,
+    stageDates: { ...job.stageDates, [stage]: job.stageDates[stage] ?? iso },
+    appliedAt: stage !== 'Saved' && !job.appliedAt ? iso : job.appliedAt,
+    activity: [{ at: iso, text: `Moved to ${stage}`, stage }, ...job.activity],
+    lastActivityAt: iso,
+    followUpAt: null,
+  };
+}
+
+/** Changes that log an event (a follow-up, a note) and restart the follow-up clock. */
+export function logActivity(job: Job, text: string, now: number): Partial<Job> {
+  const iso = new Date(now).toISOString();
+  return { activity: [{ at: iso, text }, ...job.activity], lastActivityAt: iso, followUpAt: null };
+}
+
+export interface Stats {
+  total: number;
+  replied: number;
+  responseRate: number;
+  interviews: number;
+  offers: number;
+  avgReplyDays: number | null;
+  weekly: number[]; // oldest first; last entry = the last 7 days
+  outcomes: { active: number; rejected: number; ghosted: number };
+}
+
+export function computeStats(jobs: Job[], now: number, range: 'recent' | 'all'): Stats {
+  const from = range === 'recent' ? now - 8 * 7 * DAY : -Infinity;
+  const applied = jobs.filter((j) => j.appliedAt && ms(j.appliedAt) >= from);
+  const replyAt = (j: Job) => Math.min(...REPLY.map((s) => (j.stageDates[s] ? ms(j.stageDates[s]!) : Infinity)));
+  const replied = applied.filter((j) => Number.isFinite(replyAt(j)));
+  const waits = replied.map((j) => (replyAt(j) - ms(j.appliedAt!)) / DAY);
+  const weekly = Array(8).fill(0);
+  for (const j of jobs) {
+    if (!j.appliedAt) continue;
+    const ago = Math.floor((now - ms(j.appliedAt)) / (7 * DAY));
+    if (ago >= 0 && ago < 8) weekly[7 - ago]++;
+  }
+  return {
+    total: applied.length,
+    replied: replied.length,
+    responseRate: applied.length ? replied.length / applied.length : 0,
+    interviews: applied.filter((j) => j.stageDates.Interview).length,
+    offers: applied.filter((j) => j.stageDates.Offer).length,
+    avgReplyDays: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
+    weekly,
+    outcomes: {
+      active: applied.filter((j) => !CLOSED.includes(j.stage)).length,
+      rejected: applied.filter((j) => j.stage === 'Rejected').length,
+      ghosted: applied.filter((j) => j.stage === 'Ghosted').length,
+    },
+  };
+}

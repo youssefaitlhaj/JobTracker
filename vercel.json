@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/__/auth/:path*", "destination": "https://jobtracker-yah.firebaseapp.com/__/auth/:path*" }
+  ],
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ],
+  "functions": {
+    "api/nudge.ts": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "schedules": {
+    "daily-nudge": { "schedule": "0 8 * * *", "timezone": "UTC", "function": "api/nudge" }
+  }
+}

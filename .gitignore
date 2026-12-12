@@ -1,0 +1,9 @@
+node_modules
+dist
+.vercel
+.env.local
+.env*.local
+*.log
+.DS_Store
+.firebase
+service-account*.json
