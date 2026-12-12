@@ -7,8 +7,15 @@ import { parseJobPage } from '../src/lib/jobpage.js';
 export async function POST(req: Request) {
   const token = req.headers.get('authorization')?.replace(/^Bearer /, '');
   if (!token) return json({ error: 'Sign in first' }, 401);
+  let auth;
   try {
-    await admin().auth.verifyIdToken(token);
+    auth = admin().auth;
+  } catch (e) {
+    console.error(e);
+    return json({ error: 'Autofill is not set up on the server yet (FIREBASE_SERVICE_ACCOUNT is missing).' }, 500);
+  }
+  try {
+    await auth.verifyIdToken(token);
   } catch {
     return json({ error: 'Your session expired. Sign in again.' }, 401);
   }
