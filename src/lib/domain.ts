@@ -121,8 +121,7 @@ export function todayItems(jobs: Job[], s: Settings, now: number, timeZone?: str
       const at = ms(iv.at);
       if (at >= sod && at <= now + 7 * DAY) items.push({ job, kind: 'interview', at });
     }
-    const silent = now - ms(job.lastActivityAt);
-    if ((job.stage === 'Applied' || job.stage === 'Screening') && !job.followUpAt && silent >= s.ghostDays * DAY) {
+    if (ghostly(job, s, now)) {
       items.push({ job, kind: 'ghost', at: ms(job.lastActivityAt) });
       continue;
     }
@@ -131,6 +130,32 @@ export function todayItems(jobs: Job[], s: Settings, now: number, timeZone?: str
   }
   const rank = { interview: 0, followup: 1, ghost: 2 };
   return items.sort((a, b) => rank[a.kind] - rank[b.kind] || a.at - b.at);
+}
+
+/** Long enough without a reply that Ghosted is worth suggesting. */
+const ghostly = (job: Job, s: Settings, now: number) =>
+  (job.stage === 'Applied' || job.stage === 'Screening') && !job.followUpAt && now - ms(job.lastActivityAt) >= s.ghostDays * DAY;
+
+export interface NextStep {
+  kind: 'due' | 'ghost' | 'interview' | 'offer' | 'wait' | 'saved' | 'closed';
+  at: number | null; // interview time or next nudge
+  progress: number | null; // 0–1 of the wait until the next nudge
+}
+export const STEP_RANK: Record<NextStep['kind'], number> = { due: 0, ghost: 1, interview: 2, offer: 3, wait: 4, saved: 5, closed: 6 };
+
+/** What a job is waiting on, for the pipeline views. */
+export function nextStep(job: Job, s: Settings, now: number, timeZone?: string): NextStep {
+  if (CLOSED.includes(job.stage)) return { kind: 'closed', at: null, progress: null };
+  if (job.stage === 'Saved') return { kind: 'saved', at: null, progress: null };
+  if (job.stage === 'Offer') return { kind: 'offer', at: null, progress: null };
+  const upcoming = job.interviews.map((i) => ms(i.at)).filter((t) => t > now).sort((a, b) => a - b)[0];
+  if (upcoming !== undefined) return { kind: 'interview', at: upcoming, progress: null };
+  if (ghostly(job, s, now)) return { kind: 'ghost', at: ms(job.lastActivityAt), progress: 1 };
+  const due = nextFollowUp(job, s, now);
+  if (due === null) return { kind: 'wait', at: null, progress: null };
+  if (due <= endOfDay(now, timeZone)) return { kind: 'due', at: due, progress: 1 };
+  const from = ms(job.lastActivityAt);
+  return { kind: 'wait', at: due, progress: Math.min(1, Math.max(0, (now - from) / (due - from))) };
 }
 
 /** Text for the daily push notification. */

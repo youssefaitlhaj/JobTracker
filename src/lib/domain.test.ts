@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankJob, computeStats, DAY, dayKey, salaryText, DEFAULT_SETTINGS, digestText, endOfDay, moveStage, nextFollowUp, startOfDay, todayItems, type Job } from './domain.ts';
+import { blankJob, computeStats, DAY, dayKey, salaryText, DEFAULT_SETTINGS, digestText, endOfDay, moveStage, nextFollowUp, nextStep, startOfDay, todayItems, type Job } from './domain.ts';
 
 const NOW = Date.parse('2026-12-12T10:00:00Z');
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
@@ -89,4 +89,17 @@ test('salary text adds the period unless the text already has a unit', () => {
   assert.equal(salaryText({ salary: '€25', salaryPeriod: 'hour' }), '€25 / hour');
   assert.equal(salaryText({ salary: 'EUR 55,000 / year', salaryPeriod: 'year' }), 'EUR 55,000 / year');
   assert.equal(salaryText({ salary: '', salaryPeriod: 'month' }), '');
+});
+
+test('nextStep says what each job waits on', () => {
+  const kind = (j: Partial<Job>) => nextStep(job(j), DEFAULT_SETTINGS, NOW).kind;
+  assert.equal(kind({ stage: 'Saved' }), 'saved');
+  assert.equal(kind({ stage: 'Ghosted' }), 'closed');
+  assert.equal(kind({ stage: 'Offer' }), 'offer');
+  assert.equal(kind({ lastActivityAt: iso(8) }), 'due');
+  assert.equal(kind({ lastActivityAt: iso(25) }), 'ghost');
+  assert.equal(kind({ stage: 'Interview', interviews: [{ at: new Date(NOW + DAY).toISOString(), type: 'Technical', notes: '' }] }), 'interview');
+  const wait = nextStep(job({ lastActivityAt: iso(3) }), DEFAULT_SETTINGS, NOW);
+  assert.equal(wait.kind, 'wait');
+  assert.ok(Math.abs((wait.progress ?? 0) - 3 / 7) < 1e-9);
 });

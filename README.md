@@ -7,7 +7,8 @@ Phone-first (installable on iPhone), syncs through Firebase, hosted on Vercel.
 - **Pipeline**: Saved → Applied → Screening → Interview → Offer, plus Rejected / Ghosted
 - **Nudges**: 7 days after applying, 3 days after an interview, ghosted suggested after 21 days (editable)
 - **Daily push** at 08:00 Paris time when something needs you
-- Paste a job link to autofill, salary per hour / month / year, stats, CSV/JSON export, desktop Kanban board
+- Paste a job link to autofill, salary per hour / month / year, stats, CSV/JSON export
+- Pipeline: board or list (sorted by what needs you) on desktop, stage tabs on phone
 - Light and dark themes (automatic by default, switch in Settings)
 
 ## Stack

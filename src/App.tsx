@@ -8,7 +8,7 @@ import JobDetail from './screens/JobDetail';
 import JobForm from './screens/JobForm';
 import Stats from './screens/Stats';
 import SettingsScreen from './screens/Settings';
-import Board from './screens/Board';
+import Pipeline from './screens/Pipeline';
 import { todayItems, type Job } from './lib/domain';
 
 export interface Ctx extends UserData { uid: string; user: User; jobs: Job[] }
@@ -44,7 +44,7 @@ export function Shell({ ctx }: { ctx: Ctx }) {
     : page === 'add' ? <JobForm ctx={ctx} />
     : page === 'stats' ? <Stats ctx={ctx} />
     : page === 'settings' ? <SettingsScreen ctx={ctx} />
-    : page === 'board' ? <Board ctx={ctx} />
+    : page === 'board' ? <Pipeline ctx={ctx} />
     : <Home ctx={ctx} />;
 
   const here = (p: string) => (p === page || (p === '' && page === 'job') ? 'page' : undefined);
@@ -67,6 +67,7 @@ export function Shell({ ctx }: { ctx: Ctx }) {
       <main className={`main page-${page || 'home'}`}>{screen}</main>
       <nav className="tabbar" aria-label="Main">
         <a className="tab" href="#/" aria-current={here('')}><Icon.home />Home</a>
+        <a className="tab" href="#/board" aria-current={here('board')}><Icon.board />Pipeline</a>
         <a className="tab" href="#/add" aria-current={here('add')}><span className="tab-add"><Icon.plus /></span>Add</a>
         <a className="tab" href="#/stats" aria-current={here('stats')}><Icon.stats />Stats</a>
         <a className="tab" href="#/settings" aria-current={here('settings')}><Icon.settings />Settings</a>
